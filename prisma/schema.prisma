@@ -1,0 +1,179 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  STAFF
+  USER
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String
+  passwordHash String
+  role         Role          @default(USER)
+  title        String        @default("")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  cards        Card[]
+  notes        Observation[]
+  filings      Filing[]
+  notices      Notice[]
+  audits       AuditLog[]
+  posts        BlogPost[]
+}
+
+model Card {
+  id           String        @id @default(cuid())
+  title        String
+  toolWord     String
+  expectedWord String
+  detail       String        @default("")
+  kitchen      Boolean       @default(false)
+  closed       Boolean       @default(false)
+  ownerId      String
+  owner        User          @relation(fields: [ownerId], references: [id])
+  steps        Step[]
+  notes        Observation[]
+  filings      Filing[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([ownerId])
+  @@index([kitchen])
+}
+
+model Step {
+  id        String    @id @default(cuid())
+  cardId    String
+  card      Card      @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  title     String
+  position  Int
+  ticked    Boolean   @default(false)
+  tickedAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([cardId, position])
+  @@index([cardId])
+}
+
+model Observation {
+  id        String   @id @default(cuid())
+  cardId    String
+  card      Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  body      String
+  createdAt DateTime @default(now())
+  filings   Filing[]
+
+  @@index([cardId])
+  @@index([authorId])
+}
+
+model Filing {
+  id            String      @id @default(cuid())
+  cardId        String
+  card          Card        @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  observationId String
+  observation   Observation @relation(fields: [observationId], references: [id], onDelete: Cascade)
+  actorId       String?
+  actor         User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  line          String
+  matched       Boolean
+  source        String
+  createdAt     DateTime    @default(now())
+
+  @@index([cardId])
+  @@index([observationId])
+  @@index([createdAt])
+}
+
+model Notice {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Job {
+  id          String   @id @default(cuid())
+  type        String
+  payload     String   @default("{}")
+  status      String   @default("pending")
+  attempts    Int      @default(0)
+  maxAttempts Int      @default(3)
+  runAt       DateTime @default(now())
+  result      String   @default("")
+  lastError   String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String   @default("")
+  meta       String   @default("{}")
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model BlogPost {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  excerpt     String
+  body        String
+  published   Boolean   @default(false)
+  publishedAt DateTime?
+  authorId    String?
+  author      User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  topic     String
+  body      String
+  status    String   @default("open")
+  createdAt DateTime @default(now())
+}
+
+model Plan {
+  id         String  @id @default(cuid())
+  name       String
+  priceLabel String
+  audience   String
+  detail     String
+  features   String
+  sortOrder  Int
+  active     Boolean @default(true)
+}
+
+model Setting {
+  key   String @id
+  value String
+}
